@@ -1,0 +1,10 @@
+ID,Title,Area,Priority,Preconditions,Steps,Test data,Expected result,Status
+TC-001,Login with valid credentials,Auth,High,The reqres clone is running on port 40000,"1. Send POST /api/login with the test data
+2. Read the status code
+3. Read the body","email eve.holt@reqres.in, password cityslicka",Status 200. The body has a token.,Not run
+TC-002,Login without a password,Auth,High,The reqres clone is running on port 40000,"1. Send POST /api/login with only the email
+2. Read the status code
+3. Read the error message","email eve.holt@reqres.in, no password","Status 400. The error is ""Missing password"".",Not run
+TC-003,Look up a user that does not exist,Users,Medium,The reqres clone is running on port 40000,"1. Send GET /api/users/23
+2. Read the status code
+3. Read the body",user id 23 (the clone has ids 1 to 12),Status 404. The body is empty ({}).,Not run
