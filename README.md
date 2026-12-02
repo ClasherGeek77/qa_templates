@@ -6,7 +6,7 @@ small things a QA keeps open while working: a test case sheet template and a che
 
 | folder or file | what it is |
 |---|---|
-| `testcase_template/` | a test case sheet for Google Sheets with an Apps Script that tidies the numbering of the steps, with tests |
+| `testcase_template/` | a test case sheet as an Excel file whose step numbers number themselves (no macro), with the script that builds it and its tests |
 | `http-error-codes.md` | HTTP status codes for testers: meaning, usual cause, what to check, the pairs that get mixed up, retries, and the codes you can try on the local reqres clone |
 
 ## when to use it
@@ -18,6 +18,6 @@ not for: automated tests. for those start with https://github.com/ClasherGeek77/
 
 ## what you need
 
-- a Google account, for the sheet template
-- node 18 or newer, only to run the tests of the Apps Script (`node --test testcase_template/test/renumber.test.js testcase_template/test/code.test.js`)
+- Excel, Numbers, LibreOffice or Google Sheets, to use the sheet template. Nothing to install and no macro to allow.
+- Python 3.8 or newer, only to rebuild the template or run its tests (`testcase_template/README.md`)
 - the reqres clone, only for the "try it" examples of the cheat sheet: https://github.com/ClasherGeek77/reqresin_clone

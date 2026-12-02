@@ -2,54 +2,62 @@
 
 ## what it is
 
-a test case sheet for Google Sheets, with a small Apps Script that keeps the numbering of the steps tidy. you write the steps of a test case in one cell, one line per step. after you add, delete or move a step the numbers are wrong: `1. 2. 4. 5.` or two `1.` in a row. the script renumbers the cell for you, so you never fix numbers by hand.
+a test case sheet as an Excel file (`testcase_template.xlsx`) where the step numbers number themselves. one row is one step. you never type a step number: add, delete or move a step and the numbers stay right, with no gap and no repeat.
 
-- `testcase_template.csv`: the columns and three filled-in example cases (login and a missing user, against the reqres clone)
-- `apps_script/Renumber.gs`: the numbering rules, no Google calls in it
-- `apps_script/Code.gs`: the "Test cases" menu and the edit trigger
-- `apps_script/appsscript.json`: the script manifest (V8, time zone Asia/Jakarta)
-- `test/`: 24 tests for the rules and for the menu and trigger logic
+there is no macro in it. a plain `.xlsx` cannot carry one, and a macro file (`.xlsm`) is blocked by many mail filters and asks for a security click. the numbers come from a formula instead, which works the moment the file is opened.
 
-## what the numbering does
+- `testcase_template.xlsx`: the sheet, with three example cases (login and a missing user, against the reqres clone) and a "How to use" tab
+- `build_template.py`: builds the file, so the layout and the formula are in code and not only in a binary
+- `test_template.py`: 13 tests that really calculate the formula, see "run the tests"
 
-| you type | you get |
+## the sheet
+
+| column | what goes in it |
 |---|---|
-| `open the page` and `click Login` on two lines | `1. open the page` and `2. click Login` |
-| `1. a`, `2. b`, `4. c` (a step was deleted) | `1. a`, `2. b`, `3. c` |
-| `1. a`, `1. new`, `2. b` (a step was inserted) | `1. a`, `2. new`, `3. b` |
-| `1) a` and `2) b` | `1. a` and `2. b` |
-| a blank line between steps | the blank line is removed |
-| a line that starts with `-`, `*` or a bullet | a sub-line: indented under the step above, not numbered |
-| `10 users are shown`, `3.5 seconds pass` | kept as text, they get a step number in front, nothing is cut off |
+| Case ID | `TC-001` on the first row of a test case, empty on the rows under it |
+| Title, Priority, Preconditions, Status | on the first row of the case. Priority and Status are pick lists |
+| Step | automatic, do not type |
+| Action, Test data, Expected result | one row per step |
 
-running it twice gives the same result as running it once.
+a case starts on the row that has a Case ID and runs until the next Case ID. case rows are shaded, Status is coloured (Pass green, Fail red, Blocked orange), the header row is frozen and has a filter.
 
-## install (once per sheet)
+## how the numbering works
 
-1. in Google Sheets: File > Import > Upload `testcase_template.csv`, "Replace spreadsheet" or "Insert new sheet". the first row must keep the header `Steps`.
-2. Extensions > Apps Script. delete the empty `Code.gs` that is there.
-3. add two files and paste the content: `Renumber.gs` (File > New > Script) and `Code.gs`. optional: Project Settings > "Show appsscript.json manifest file" and paste `appsscript.json`.
-4. save, close the Apps Script tab and reload the sheet. a menu **Test cases** appears.
-5. check it once: in a Steps cell type `1. a`, new line, `1. b`, and press Enter somewhere else. the cell becomes `1. a` and `2. b`.
+the Step cell counts the filled Actions from the row that has the Case ID down to its own row:
 
-the edit trigger (`onEdit`) is a simple trigger: it needs no authorization. the menu items ask you to authorize the script the first time (it only reads and writes the open sheet).
-
-## settings
-
-at the top of `Code.gs`:
-
-| setting | default | meaning |
-|---|---|---|
-| `headerRow` | `1` | the row that holds the column names |
-| `columnsToNumber` | `["Steps"]` | the headers of the columns to renumber; add `"Expected result"` to number that column too |
-| `renumberOnEdit` | `true` | `false`: only the menu renumbers |
-
-columns are found by their header text (ignoring case and spaces), so you can move or add columns freely.
-
-## run the tests
-
-```bash
-node --test testcase_template/test/renumber.test.js testcase_template/test/code.test.js
+```
+=IF(F5="","",IFERROR(SUMPRODUCT(($F$2:F5<>"")*(ROW($F$2:F5)>=LOOKUP(2,1/($A$2:$A5<>""),ROW($A$2:$A5)))),"no Case ID"))
 ```
 
-needs node 18 or newer, nothing to install. `renumber.test.js` tests the rules and checks that the template csv is already tidy. `code.test.js` runs `Code.gs` against a small fake of the Google Sheets calls it uses. the fake follows how those calls are documented; it does not prove Google's real API behaves the same, which is why step 5 of the install is there.
+| what happens | what you see |
+|---|---|
+| three steps under a case | 1, 2, 3 |
+| a step row is deleted | the steps under it renumber: no gap |
+| a row is inserted and filled | it takes its place, the rest move down |
+| a case is moved (all its rows) | it keeps counting from 1 |
+| an empty row inside a case | its Step stays blank and it is not counted: 1, blank, 2 |
+| an Action with no Case ID above it | the cell says `no Case ID` |
+| a Case ID row with no Action | no number; the first filled Action under it is 1 |
+
+rows 2 to 201 have the formula. for more, select the last cell of column E and drag it down. a row you insert in the middle of the data has no formula in column E: copy it from the row above.
+
+## check it once
+
+the tests calculate the formula with a separate Excel formula engine (the `formulas` package) and not with Excel itself, and nobody has opened this file in Excel while writing it. so the first time:
+
+1. open `testcase_template.xlsx` in Excel (or Numbers, LibreOffice, Google Sheets).
+2. the Step column should read 1, 2, 1, 2, 1, 2, 3 for the example rows.
+3. delete the second row of TC-003: its last step should become 2.
+
+the file asks Excel to calculate on open. a previewer that does not calculate (mail or Finder preview) shows the Step column empty: open it in a spreadsheet app.
+
+## rebuild and run the tests
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python build_template.py                     # writes testcase_template.xlsx
+.venv/bin/python -m unittest discover -s . -p "test_template.py" -v
+```
+
+the finished `.xlsx` needs none of this; the packages (openpyxl 3.1.5 to write the file, formulas 1.3.4 to calculate it in the tests) are only for building and testing. the tests cover: the headers, the two sheets and the formula on every row; the pick lists; the example cases; steps counting up; a deleted step; an inserted step; a new case restarting at 1; a moved case; one and several empty rows; a Case ID with no Action; an Action with no Case ID. a deleted or inserted row is tested as the data it leaves behind (the same cases, in the new order), not by driving Excel's own row delete.
